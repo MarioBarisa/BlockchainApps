@@ -110,3 +110,8 @@ Hardhat datoteke su u `hardhat/`, pa prije pokretanja naredbi napravim `cd hardh
 - Zašto objava troši gas, a čitanje salda ne? Objava sprema ugovor na blockchain, a čitanje salda samo dohvaća podatke i ne mijenja stanje.
 - Zašto je druga transakcija (postaviAdministratora) potrošila puno manje gasa od objave? Jer mijenja samo postojeće podatke, dok se kod objave sprema cijeli kod ugovora.
 - Što bi se dogodilo s ugovorom da sad ugasim npx hardhat node? Lokalno stanje bi se izgubilo i nakon ponovnog pokretanja morao bih opet objaviti ugovor.
+
+## Vježba 5: Pregled koda i sigurnost
+- Prvi pregled objasnio je zašto je naslijeđeni `unchecked` siguran pri izdavanju PNP-a, a AI pregled dodatno je uočio da kopiranje velikog odgovora neprovjerenog registra može potrošiti plin. Sva tri nalaza odbijena su uz obrazloženje u `SIGURNOST.md`.
+- Prošlo je svih 20 Hardhat testova i lint. S1 potvrđuje da bivši vlasnik gubi ovlasti, a S2 da se izdani PNP ne može prenijeti ni preko `transfer` ni preko `transferFrom`. Oba su testa prošla već pri prvom pokretanju.
+- U slotu 5 očitao sam adresu iz privatne varijable `_owner` i potvrdio da se podudara s `owner()`. Pohrana ugovora javno je čitljiva i kad je varijabla označena kao `private`, pa u ugovor ne spremam lozinke, kodove za popust ni osobne podatke.
