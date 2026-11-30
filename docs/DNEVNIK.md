@@ -115,3 +115,54 @@ Hardhat datoteke su u `hardhat/`, pa prije pokretanja naredbi napravim `cd hardh
 - Prvi pregled objasnio je zašto je naslijeđeni `unchecked` siguran pri izdavanju PNP-a, a AI pregled dodatno je uočio da kopiranje velikog odgovora neprovjerenog registra može potrošiti plin. Sva tri nalaza odbijena su uz obrazloženje u `SIGURNOST.md`.
 - Prošlo je svih 20 Hardhat testova i lint. S1 potvrđuje da bivši vlasnik gubi ovlasti, a S2 da se izdani PNP ne može prenijeti ni preko `transfer` ni preko `transferFrom`. Oba su testa prošla već pri prvom pokretanju.
 - U slotu 5 očitao sam adresu iz privatne varijable `_owner` i potvrdio da se podudara s `owner()`. Pohrana ugovora javno je čitljiva i kad je varijabla označena kao `private`, pa u ugovor ne spremam lozinke, kodove za popust ni osobne podatke.
+
+## Vježba 6: objava na Sepoliji
+
+```text
+Mreza: sepolia | Racun: 0x898e85e44F379a9616635964222d0a98A8a5BE59
+Chain ID: 11155111
+Saldo: 0.04999999990164019 ETH
+Transakcija objave: 0x1355af4cab8791118467e252b85c12aed0c8a4315543fb7283fdda55e4644893
+Token objavljen na adresi: 0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792
+Vlasnik: 0x898e85e44F379a9616635964222d0a98A8a5BE59
+Blok: 12242446
+Hash bloka: 0x83baf5fe3a8a91b22094e75ecbd3d37d227887dc3f8e01897b7ca247d40bc892
+Gas utrosen: 9835981
+Cijena gasa: 0.000152978 Gwei
+Naknada: 0.000001504688701418 ETH
+Status: 1
+Registar: 0x0000000000000000000000000000000000000000
+Etherscan: https://sepolia.etherscan.io/address/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792
+```
+
+- **Transakcija objave** uspješno je potvrđena u bloku `12242446`. Pri provjeri je imala 112 potvrda. Poslao ju je razvojni račun `0x898e85e44F379a9616635964222d0a98A8a5BE59`. Polje `To` je prazno jer se transakcijom stvara ugovor. Vrijednost je `0 ETH`. Potrošeno je `9.835.981` jedinica gasa po cijeni od `0,000152978 Gwei`, uz ukupnu naknadu od `0,000001504688701418 ETH`. [Transakcija objave](https://sepolia.etherscan.io/tx/0x1355af4cab8791118467e252b85c12aed0c8a4315543fb7283fdda55e4644893)
+- **Događaji u transakciji dodjele.** Registracija probnog zapisa potvrđena je u bloku `12242584`. `ProofRegistered` bilježi ID generacije, hash zapisa, registratora i verziju potpisa `1`. `Transfer` bilježi izdavanje `1 PNP` s nulte adrese na razvojni račun. [Događaji registracije](https://sepolia.etherscan.io/tx/0x5a191b043c39ce0a98c35e86a4be96896ac5182dc8f4660c9b568b4ef69d8d56#eventlog)
+- **Greškakoju je AI napravio:** Prva skripta javila je `BAD_DATA` nakon uspješne objave jer je RPC na poziv `owner()` vratio `0x`. Popravak uzima adresu ugovora i početnog vlasnika iz potvrde transakcije. Greška `HHE3` riješena je pokretanjem iz `hardhat/`, a `HHE50000` uspješnim ponovnim unosom lozinke keystorea.
+- **Verifikacija izvora.** Sourcify je potvrdio potpuno podudaranje bytecodea (`exact_match`). Blockscout je prije verifikacije prikazivao bytecode, a sada prikazuje Solidity izvor i oznaku verificiranog ugovora. Poziv `balanceOf` na Sepoliji za razvojni račun vratio je `1 PNP`. [Sourcify](https://repo.sourcify.dev/11155111/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792), [Blockscout](https://eth-sepolia.blockscout.com/address/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792?tab=contract)
+
+```text
+npx hardhat run scripts/deploy-registry.js --network sepolia
+
+Transakcija objave registra: 0xaea1222506fcb2351dc832f0a59ac0b796a59b9fc3e41c2c6628b41354e6a511
+Adresa registra: 0x0a8ab3F269ee9513008a1c8b25404714568A7E2b
+Etherscan: https://sepolia.etherscan.io/tx/0xaea1222506fcb2351dc832f0a59ac0b796a59b9fc3e41c2c6628b41354e6a511
+```
+```text
+mariobarisa@MacBook-Air hardhat % export TOKEN_ADDRESS=0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792
+export SERVER_SIGNER_ADDRESS=0x898e85e44F379a9616635964222d0a98A8a5BE59
+REGISTRY_DEPLOY_TX=0xaea1222506fcb2351dc832f0a59ac0b796a59b9fc3e41c2c6628b41354e6a511 npx hardhat run scripts/deploy-registry.js --network sepolia &&
+EXERCISE_DEMO=1 npx hardhat run scripts/register-proof.js --network sepolia
+
+[hardhat-keystore] Enter the password: 
+Token je vec povezan s registrom: 0x0a8ab3F269ee9513008a1c8b25404714568A7E2b
+
+[hardhat-keystore] Enter the password: 
+ProofNews: probni zapis za Vjezbu 6
+ID generacije: 0x333d293d4a6cf564e9791dbee4b8d0da4895f9487b18efcf0da729fd36c9d07b
+Hash zapisa: 0xd7e9f8c24c7477f6fdadfba3b6d73ec9102ee6a3fe829b198653e54fa4e3917b
+Transakcija registracije: 0x5a191b043c39ce0a98c35e86a4be96896ac5182dc8f4660c9b568b4ef69d8d56
+Potvrdena registracija u bloku: 12242584
+Etherscan: https://sepolia.etherscan.io/tx/0x5a191b043c39ce0a98c35e86a4be96896ac5182dc8f4660c9b568b4ef69d8d56
+Dogadaji: ProofRegistered i Transfer (1 PNP)
+Saldo clana: 1 PNP
+```
