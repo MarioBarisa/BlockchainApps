@@ -1,9 +1,9 @@
 # Pravila projekta
 
 ## Projekt
-- Naziv: (upiši - TBD)
-- Zajednica: (upiši, npr. kafić "Kod Šime" - TBD)
-- Opis: (jedna rečenica: što aplikacija radi i za koga - TBD)
+- Naziv: ProofNews
+- Zajednica: Čitatelji vijesti i autori AI sažetaka.
+- Opis: ProofNews omogućuje autorima da registriraju digitalni otisak AI sažetka vijesti na Sepoliji, a čitateljima da provjere integritet prikazanog sažetka.
 
 ## Stack (koristi točno ove verzije)
 - Frontend: Vue 3 (script setup), Pinia, Vite, u mapi frontend/

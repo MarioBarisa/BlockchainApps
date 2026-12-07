@@ -87,7 +87,7 @@ async function submit() {
       </button>
     </div>
     <div v-if="wallet.connected && !wallet.isCorrectNetwork" class="alert alert-warning mt-4 flex flex-wrap justify-between text-sm">
-      <span>Odaberi {{ wallet.network.name }} za prikaz salda i slanje testnog ETH-a.</span>
+      <span>Očekivana mreža: {{ wallet.network.name }} (chainId {{ wallet.network.chainId }}).</span>
       <button type="button" class="btn btn-sm" :disabled="wallet.connecting || wallet.sending" @click="wallet.switchNetwork()">Prebaci na {{ wallet.network.name }}</button>
     </div>
 
