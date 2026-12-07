@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Predložak web3 aplikacije za zajednicu." />
-    <title>TBD</title>
+    <meta name="description" content="Generiranje, registriranje i provjera sažetaka vijesti na Sepoliji." />
+    <title>ProofNews</title>
     <script>
       // Tema se postavlja prije renderiranja da nema bljeska pogresne boje
       ;(() => {
@@ -18,8 +18,7 @@
           // Tema radi i kad je lokalna pohrana blokirana.
         }
         const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
-        const mode = saved && saved !== 'system' && /^[a-z]+$/.test(saved) ? saved : dark ? 'forest' : 'garden'
-        document.documentElement.dataset.theme = mode
+        document.documentElement.dataset.theme = saved && saved !== 'system' && /^[a-z]+$/.test(saved) ? saved : dark ? 'forest' : 'garden'
       })()
     </script>
   </head>

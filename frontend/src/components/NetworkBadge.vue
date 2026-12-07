@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useWalletStore } from '@/stores/wallet'
 const wallet = useWalletStore()
+const name = computed(() => wallet.connected ? wallet.actualNetworkName : wallet.network.name)
 </script>
 
 <template>
-  <span class="badge badge-outline gap-1.5 border-base-300 h-7 font-mono text-[11px]">
-    <span class="size-1.5 rounded-full" :class="wallet.isCorrectNetwork ? 'bg-success' : 'bg-base-content/40'"></span>
-    {{ wallet.network.name }}
+  <span class="max-w-24 truncate font-mono text-[10px] sm:max-w-none sm:border-s sm:border-base-300 sm:ps-2 sm:text-[11px]" :title="`Mreža: ${name}`">
+    {{ name }}
   </span>
 </template>

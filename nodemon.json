@@ -1,0 +1,6 @@
+{
+  "watch": ["server.js", "hardhat/api", "hardhat/contracts", "hardhat/hardhat.config.js", "frontend/src/config/proofNews.json"],
+  "ext": "js,sol,json",
+  "stdin": false,
+  "restartable": false
+}

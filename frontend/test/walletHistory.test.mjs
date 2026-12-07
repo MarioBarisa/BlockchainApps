@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
+import { Interface } from 'ethers'
+import deployment from '../src/config/proofNews.json' with { type: 'json' }
+import tokenDeployment from '../src/ugovori/ProofNewsToken.json' with { type: 'json' }
 import { moduleUrl } from './moduleUrl.mjs'
 
 const historyUrl = moduleUrl('../src/services/walletHistory.ts')
 const networksUrl = moduleUrl('../src/config/networks.ts')
 const tokenUrl = moduleUrl('../src/services/proofNewsToken.ts')
 const localHistoryUrl = moduleUrl('../src/services/localWalletHistory.ts', { '@/services/walletHistory': historyUrl })
+const blockchainUrl = moduleUrl('../src/blockchain.ts', {
+  '@/ugovori/ProofNewsToken.json': new URL('../src/ugovori/ProofNewsToken.json', import.meta.url).href,
+})
 const { getWalletHistory } = await import(historyUrl)
 const { useWalletStore } = await import(moduleUrl('../src/stores/wallet.ts', {
+  '@/blockchain': blockchainUrl,
   '@/config/networks': networksUrl,
+  '@/config/proofNews.json': new URL('../src/config/proofNews.json', import.meta.url).href,
+  '@/services/proofNews': new URL('../src/services/proofNews.ts', import.meta.url).href,
   '@/services/proofNewsToken': tokenUrl,
   '@/services/walletHistory': historyUrl,
   '@/services/localWalletHistory': localHistoryUrl,
@@ -17,6 +26,7 @@ const { useWalletStore } = await import(moduleUrl('../src/stores/wallet.ts', {
 const account = '0x1111111111111111111111111111111111111111'
 const other = '0x2222222222222222222222222222222222222222'
 const hash = (digit) => `0x${digit.repeat(64)}`
+const tokenInterface = new Interface(tokenDeployment.abi)
 const page = (items = [], next = null) => ({ items, next_page_params: next })
 const response = (data) => new Response(JSON.stringify(data))
 const flush = () => new Promise((resolve) => setImmediate(resolve))
@@ -29,6 +39,7 @@ let listeners
 let fetchHandler
 let receipt
 let sendCount
+let sentTransaction
 let switchError
 let addedNetworks
 let receiptRequests
@@ -41,6 +52,7 @@ let afterEstimate
 let localBlocks
 let localReceipts
 let latestBlockHook
+let tokenCalls, sepoliaLogs
 
 function transaction(digit, from = account, to = other, timestamp = '2026-10-26T09:00:00Z') {
   return {
@@ -80,6 +92,7 @@ beforeEach(() => {
   listeners = new Map()
   receipt = null
   sendCount = 0
+  sentTransaction = null
   switchError = null
   addedNetworks = []
   receiptRequests = 0
@@ -92,6 +105,8 @@ beforeEach(() => {
   localBlocks = [localBlock(0)]
   localReceipts = new Map()
   latestBlockHook = null
+  tokenCalls = 0
+  sepoliaLogs = []
   fetchHandler = async () => response(page())
   globalThis.fetch = (...args) => fetchHandler(...args)
   globalThis.window = { ethereum: {
@@ -115,6 +130,20 @@ beforeEach(() => {
       }
       if (method === 'eth_chainId') return network
       if (method === 'eth_getBalance') return '0xde0b6b3a7640000'
+      if (method === 'eth_call' && params[0].to.toLowerCase() === tokenDeployment.adresa.toLowerCase()) {
+        tokenCalls++
+        assert.equal(network, '0xaa36a7')
+        const { name, args } = tokenInterface.parseTransaction(params[0])
+        if (name === 'owner') return tokenInterface.encodeFunctionResult(name, [account])
+        assert.equal(name, 'balanceOf')
+        return tokenInterface.encodeFunctionResult(name, [args[0] === account ? 2n : 0n])
+      }
+      if (method === 'eth_getLogs') {
+        assert.equal(params[0].address, tokenDeployment.adresa.toLowerCase())
+        assert.equal(params[0].topics[1], hash('0'))
+        assert.ok(BigInt(params[0].fromBlock) >= BigInt(tokenDeployment.blokObjave))
+        return sepoliaLogs
+      }
       if (method === 'wallet_switchEthereumChain') {
         if (switchError) throw switchError
         network = params[0].chainId
@@ -129,7 +158,7 @@ beforeEach(() => {
       if (method === 'eth_getTransactionReceipt') { receiptRequests++; return localReceipts.get(params[0]) ?? receipt }
       if (method === 'eth_estimateGas') { afterEstimate?.(); return '0x5208' }
       if (method === 'eth_gasPrice' || method === 'eth_maxPriorityFeePerGas') return '0x3b9aca00'
-      if (method === 'eth_blockNumber') return '0x10'
+      if (method === 'eth_blockNumber') return sepoliaLogs.length ? `0x${(tokenDeployment.blokObjave + 3).toString(16)}` : '0x10'
       if (method === 'eth_getBlockByNumber' && network === '0x7a69') {
         if (params[0] === 'latest' && latestBlockHook) return latestBlockHook()
         const block = params[0] === 'latest' ? localBlocks.at(-1) : localBlocks[Number(BigInt(params[0]))] ?? null
@@ -143,6 +172,7 @@ beforeEach(() => {
       if (method === 'eth_sendTransaction') {
         sendCount++
         if (sendError) throw sendError
+        sentTransaction = params[0]
         assert.equal(params[0].chainId, network)
         return hash('f')
       }
@@ -158,11 +188,60 @@ beforeEach(() => {
   wallet = useWalletStore()
 })
 
+test('registracija ProofNewsa šalje 0 ETH na Sepolia registar i traži isti račun', async () => {
+  await wallet.connect()
+  const proof = { generationId: hash('1'), contentHash: hash('2'), creator: account, signerVersion: '1', signature: '0x1234' }
+  await assert.rejects(wallet.proofTransaction({ ...proof, creator: other }, true), /Poveži račun/)
+  assert.equal(sendCount, 0)
+  assert.deepEqual(await wallet.proofTransaction(proof, true), { hash: hash('f'), nonce: 0 })
+  assert.equal(sentTransaction.to.toLowerCase(), deployment.registry.toLowerCase())
+  assert.equal(sentTransaction.value, '0x0')
+  const contract = new Interface(['function registerProof(bytes32,bytes32,address,uint256,bytes)'])
+  assert.deepEqual([...contract.decodeFunctionData('registerProof', sentTransaction.data)], [hash('1'), hash('2'), account, 1n, '0x1234'])
+})
+
 afterEach(() => {
   wallet.disconnect()
   globalThis.fetch = originalFetch
   if (originalWindow === undefined) delete globalThis.window
   else globalThis.window = originalWindow
+})
+
+test('Sepolia PNP čeka ispravnu mrežu, zatim osvježava saldo i ulogu pri promjeni računa', async () => {
+  const { data, topics } = tokenInterface.encodeEventLog('Transfer', ['0x' + '0'.repeat(40), account, 1n])
+  sepoliaLogs = [2, 1].map((offset) => ({
+    address: tokenDeployment.adresa, topics, data, removed: false, blockHash: hash('a'),
+    blockNumber: `0x${(tokenDeployment.blokObjave + offset).toString(16)}`,
+    transactionHash: hash(String(offset)), transactionIndex: '0x0', logIndex: '0x0',
+  }))
+
+  network = '0x1'
+  await wallet.connect()
+  assert.equal(wallet.chainId, '0x1')
+  assert.equal(wallet.sepoliaToken, null)
+  assert.equal(tokenCalls, 0)
+
+  const finishReading = async () => {
+    for (let attempt = 0; attempt < 50 && !wallet.sepoliaToken; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    for (let attempt = 0; attempt < 50 && wallet.sepoliaLoading; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    assert.equal(wallet.sepoliaLoading, false)
+  }
+
+  network = '0xaa36a7'
+  listeners.get('chainChanged')()
+  await finishReading()
+  assert.deepEqual(wallet.sepoliaToken, { balance: '2', isAdmin: true })
+  assert.deepEqual(wallet.sepoliaAwards.items.map(({ hash }) => hash), [hash('2'), hash('1')])
+
+  accounts = [other]
+  listeners.get('accountsChanged')()
+  await finishReading()
+  assert.deepEqual(wallet.sepoliaToken, { balance: '0', isAdmin: false })
+  assert.equal(sendCount, 0)
 })
 
 test('normalizira iznose, stvarnu naknadu, statuse i kreiranje ugovora', async () => {

@@ -9,4 +9,6 @@ coverage/
 .DS_Store
 HardhatInfo.md
 /frontend/public/deployments/localhost.json
+/hardhat/data/
+/docs/MONGODB.local.md
 

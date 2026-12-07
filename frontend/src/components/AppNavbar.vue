@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { appConfig } from '@/config/app'
 import AppIcon from '@/components/AppIcon.vue'
-import NetworkBadge from '@/components/NetworkBadge.vue'
 import ThemeSelector from '@/components/ThemeSelector.vue'
 import WalletButton from '@/components/WalletButton.vue'
 
 const links = [
   { to: '/', label: 'Početna' },
-  { to: '/explore', label: 'Istraži' },
+  { to: '/explore', label: 'Provjeri' },
+  { to: '/zapisi', label: 'Zapisi' },
   { to: '/profile', label: 'Profil' },
 ]
 </script>
@@ -42,8 +42,13 @@ const links = [
       </nav>
 
       <div class="ml-auto flex shrink-0 items-center gap-1.5">
-        <NetworkBadge class="hidden lg:inline-flex" />
         <ThemeSelector />
+        <RouterLink
+          to="/postavke" class="header-menu-trigger btn btn-square btn-outline btn-sm rounded-md border-base-300 bg-base-100"
+          aria-label="Postavke" title="Postavke" exact-active-class="btn-active"
+        >
+          <AppIcon name="gear" :size="16" aria-hidden="true" />
+        </RouterLink>
         <WalletButton />
       </div>
     </div>

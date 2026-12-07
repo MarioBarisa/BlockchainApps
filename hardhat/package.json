@@ -8,12 +8,13 @@
   },
   "scripts": {
     "build": "hardhat build",
+    "api": "hardhat run api/server.js --network sepolia",
     "test": "hardhat test",
     "test:mutation": "node scripts/mutation.js",
     "node": "node scripts/local-node.js",
     "deploy:local": "hardhat run scripts/deploy.js --network localhost",
     "fund:local": "node scripts/fund.js",
-    "lint": "node ../frontend/node_modules/eslint/bin/eslint.js --config eslint.hardhat.config.js hardhat.config.js eslint.hardhat.config.js test scripts"
+    "lint": "node ../frontend/node_modules/eslint/bin/eslint.js --config eslint.hardhat.config.js hardhat.config.js eslint.hardhat.config.js test scripts api"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox-mocha-ethers": "4.0.0",

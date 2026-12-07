@@ -17,7 +17,7 @@
 - Što je AI napravio drugačije nego što sam očekivao: --
 - Što sam dodao u AGENTS.md: ništa od zadnji puta
 - Model: GPT 6.1 Sol medium
-- Provjera:
+- Provjera: T2 još čeka poveznicu na potvrđeni prijenos Sepolia ETH-a iz wallet sučelja. U javnoj povijesti poznatog razvojnog računa pronađeni su pozivi i objave ugovora, bez izlaznog ETH prijenosa s iznosom većim od nule. [Blockscout](https://eth-sepolia.blockscout.com/address/0x898e85e44F379a9616635964222d0a98A8a5BE59?tab=txs)
 - Commit: 1. ab8b8ae8177cb42d7acbe001ff6ae734b90e50f3 , 2. 61f5efb68fcb85e4ce34e4f996ad78fafd0739cf
 
 ## T3: specifikacija, prva verzija i T3 Kritičar
@@ -28,7 +28,7 @@
 - Što sam dodao u AGENTS.md: ništa od zadnji puta
 - Model: GPT 6.1 Sol high
 - Commit: 1. 06766fe471af6c2edb6638d9e246b9adde7f93cc , 2. 96837748cf70484ad8926e88a07eb3a4379f0e83
-- 
+- **Odluke kritičara:** N1 prihvaćen je djelomično, za N3 prihvaćeno je pojašnjenje uz odbijen novi revert, a za N11 prihvaćena je operativna zaštita uz odbijeno proširenje domene. Ostali nalazi prihvaćeni su uz kriterije provjere. [Odluke i obrazloženja N1–N11](SPEC.md#obrada-nalaza-recenzije-i-minimalne-dopune)
 | ID | Vrsta | Točan odjeljak | Nalaz | Predloženi kriterij prihvaćanja |
 | --- | --- | --- | --- | --- |
 | N1 | Moguća administratorska zlouporaba | **Funkcije → Token: ProofNewsToken → setRegistry**; **Odluke o tokenu** | `setRegistry` provjerava samo da adresa ima kod. Vlasnik može povezati ugovor koji poziva `mintProof` bez registriranja dokaza. Time prestaje vrijediti tvrdnja da PNP saldo predstavlja broj registracija. Pogrešna veza ujedno je nepovratna. | **Zadano:** kandidat za registar ima kod, ali nije dopuštena implementacija ProofNewsRegistry ili njegov `token()` pokazuje na drugi token. **Kada:** vlasnik pozove `setRegistry`. **Tada:** poziv pada s `"Neispravan registar"` i veza ostaje nepostavljena. Specifikacija mora odrediti kako se prepoznaje dopuštena implementacija; sama prisutnost koda nije dovoljna. |
@@ -96,7 +96,7 @@ Hardhat datoteke su u `hardhat/`, pa prije pokretanja naredbi napravim `cd hardh
 - Prompt: Iz priloženog PDF-a potrebno je napraviti 2. dio zadatka vezanog uz testiranje. Pročitaj originalni prompt te napravi potrebne stvari s več unaprijed definiranim specsovima i konvencijama.
 - Testova: 18, prolazi: 18
 - Greška AI-ja koju sam uočio: Iz nekog razloga AI je uporno htio koristi Node v20 iako mu to u orignalnom PDF-u, specsu i svugdej drugdje piše da ne radi.
-- Mutacijska provjera: 
+- **Mutacijska provjera:** `npm run test:mutation` pokrenut je u izoliranoj kopiji. Na izvornom kodu prošlo je **40/40** testova. Nakon privremenog uklanjanja provjere pozivatelja u `mintProof`, pao je **K6** (`39 passed, 1 failed`). Nakon vraćanja provjere ponovno je prošlo **40/40**. Sadržaj `ProofNews.sol` u kopiji podudara se s izvornikom.
 
 ## Vježba 4: objava na lokalnoj mreži
 -   ```markdown Contract deployment: ProofNewsToken
@@ -114,6 +114,7 @@ Hardhat datoteke su u `hardhat/`, pa prije pokretanja naredbi napravim `cd hardh
 ## Vježba 5: Pregled koda i sigurnost
 - Prvi pregled objasnio je zašto je naslijeđeni `unchecked` siguran pri izdavanju PNP-a, a AI pregled dodatno je uočio da kopiranje velikog odgovora neprovjerenog registra može potrošiti plin. Sva tri nalaza odbijena su uz obrazloženje u `SIGURNOST.md`.
 - Prošlo je svih 20 Hardhat testova i lint. S1 potvrđuje da bivši vlasnik gubi ovlasti, a S2 da se izdani PNP ne može prenijeti ni preko `transfer` ni preko `transferFrom`. Oba su testa prošla već pri prvom pokretanju.
+- **Naknadni kontrolni pokus za S1.** Commit `3733a66` zajedno je dodao testove i dokumentaciju, bez promjene ugovora. U izoliranoj kopiji privremeno sam uklonio `onlyOwner` iz `setRegistry`. S1 je pao jer je očekivao `Nisi vlasnik`, a poziv je prošao (`1 passed, 1 failed`). Nakon vraćanja provjere prošli su S1 i S2 (`2 passed`). Ovo je naknadna provjera osjetljivosti testa.
 - U slotu 5 očitao sam adresu iz privatne varijable `_owner` i potvrdio da se podudara s `owner()`. Pohrana ugovora javno je čitljiva i kad je varijabla označena kao `private`, pa u ugovor ne spremam lozinke, kodove za popust ni osobne podatke.
 
 ## Vježba 6: objava na Sepoliji
@@ -136,6 +137,7 @@ Etherscan: https://sepolia.etherscan.io/address/0x10767F8B24f37B13a3e75fbEA7d747
 ```
 
 - **Transakcija objave** uspješno je potvrđena u bloku `12242446`. Pri provjeri je imala 112 potvrda. Poslao ju je razvojni račun `0x898e85e44F379a9616635964222d0a98A8a5BE59`. Polje `To` je prazno jer se transakcijom stvara ugovor. Vrijednost je `0 ETH`. Potrošeno je `9.835.981` jedinica gasa po cijeni od `0,000152978 Gwei`, uz ukupnu naknadu od `0,000001504688701418 ETH`. [Transakcija objave](https://sepolia.etherscan.io/tx/0x1355af4cab8791118467e252b85c12aed0c8a4315543fb7283fdda55e4644893)
+- **Usporedba s lokalnom objavom.** T4 i ponovljena objava u izoliranom Hardhatu (`chainId 31337`, blok `1`) potrošili su `1.433.533` jedinice gasa. Sepolia potvrda bilježi `9.835.981`, odnosno `8.402.448` više. Ulazni bytecode objave podudara se s lokalnim artefaktom. Uzrok razlike nisam utvrdio. Naknada u ETH-u računa se množenjem utrošenog gasa i efektivne cijene gasa. [Potvrda Sepolia objave](https://eth-sepolia.blockscout.com/api/v2/transactions/0x1355af4cab8791118467e252b85c12aed0c8a4315543fb7283fdda55e4644893)
 - **Događaji u transakciji dodjele.** Registracija probnog zapisa potvrđena je u bloku `12242584`. `ProofRegistered` bilježi ID generacije, hash zapisa, registratora i verziju potpisa `1`. `Transfer` bilježi izdavanje `1 PNP` s nulte adrese na razvojni račun. [Događaji registracije](https://sepolia.etherscan.io/tx/0x5a191b043c39ce0a98c35e86a4be96896ac5182dc8f4660c9b568b4ef69d8d56#eventlog)
 - **Greškakoju je AI napravio:** Prva skripta javila je `BAD_DATA` nakon uspješne objave jer je RPC na poziv `owner()` vratio `0x`. Popravak uzima adresu ugovora i početnog vlasnika iz potvrde transakcije. Greška `HHE3` riješena je pokretanjem iz `hardhat/`, a `HHE50000` uspješnim ponovnim unosom lozinke keystorea.
 - **Verifikacija izvora.** Sourcify je potvrdio potpuno podudaranje bytecodea (`exact_match`). Blockscout je prije verifikacije prikazivao bytecode, a sada prikazuje Solidity izvor i oznaku verificiranog ugovora. Poziv `balanceOf` na Sepoliji za razvojni račun vratio je `1 PNP`. [Sourcify](https://repo.sourcify.dev/11155111/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792), [Blockscout](https://eth-sepolia.blockscout.com/address/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792?tab=contract)
@@ -166,3 +168,28 @@ Etherscan: https://sepolia.etherscan.io/tx/0x5a191b043c39ce0a98c35e86a4be96896ac
 Dogadaji: ProofRegistered i Transfer (1 PNP)
 Saldo clana: 1 PNP
 ```
+## Vježba 7: sučelje, novčanik i čitanje
+- **Izvoz za sučelje.** `izvezi-za-sucelje.js` iz postojeće objave zapisuje adresu, `chainId`, blok i ABI u `frontend/src/ugovori/ProofNewsToken.json`. Ispravan izvoz dao je `11155111` i blok `12242446`. Adresa s promijenjenom znamenkom nije imala ugovor na Sepoliji. Bez `--network sepolia` skripta je javila da objave nema na mreži `31337`. Oba neuspjela pokušaja ostavila su izvezeni JSON identičnim.
+- **Pregled koda.** Saldo se prije čitao preko mini API-ja, a profil je prikazivao ETH povijest. Sada `getReadContract` provjeri mrežu i otvori ugovor iz izvezenog ABI-ja s ethers v6 `BrowserProviderom`, bez signera. `forgetReadProvider` odbaci stari provider pri promjeni mreže. `readSepoliaToken` čita `balanceOf` i uspoređuje račun s `owner()`. `readSepoliaAwards` čita mint događaje od bloka objave. Store čuva rezultate za prikaz kao obične podatke, a provider je u varijabli modula.
+- **Pogrešna mreža i promjena računa.** U provjeri Vue sučelja s probnim wallet providerom Mainnet je prikazao očekivani Sepolia `chainId 11155111`. Povratak na Sepoliju vratio je prikaz bez osvježavanja stranice. Razvojni račun prikazao je **Administrator, 2 PNP**, a druga javna adresa **Član, 0 PNP**. Čitanja su izvršena na javnom Sepolia RPC-u.
+- **Usporedba.** Saldo u Vueu i `balanceOf` na Blockscoutu dali su **2 PNP**. Tablica ima **dvije dodjele**, u blokovima `12287626` i `12242584`. Obje transakcije vidljive su u [Etherscan Events](https://sepolia.etherscan.io/address/0x10767F8B24f37B13a3e75fbEA7d7472c3e3Aa792#events).
+- **Zašto čitanje ne traži potpis ni gas.** Saldo se čita s `eth_call`, a događaji s `eth_getLogs`. Ti pozivi samo čitaju stanje Sepolije. `chainId` sprječava čitanje iste adrese na drugoj mreži. Od bloka objave čitam jer prije njega token nije postojao.
+- **Zadaci:**
+  - Prikaz ssalda i uloge na frontendu:
+      * ProofNews · Sepolia
+        Tvoj PNP saldo
+        2 PNP
+        Uloga
+        Administrator
+        Dodjele PNP-a 2
+        Član Iznos Razlog Blok Transakcija
+        0x898e85e44F379a9616635964222d0a98A8a5BE59
+        1 PNP Registracija dokaza 12287626 0x60b6daa6…
+        0x898e85e44F379a9616635964222d0a98A8a5BE59
+        1 PNP Registracija dokaza 12242584 0x5a191b04…
+
+  - Krivo spajanje: ukoliko se odabere kriva mreža frontendprikazuje error: "Očekivana mreža: Sepolia (chainId 11155111).".
+  - Spajanje na drugi wallet putem metamska promjeni trenutni wallet u aplikaciji.
+
+
+

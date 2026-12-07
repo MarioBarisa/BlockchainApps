@@ -19,7 +19,7 @@ const wallet = useWalletStore()
         </span>
       </div>
       <p class="text-xs">
-        Mreža {{ wallet.network.name }} · projekti su primjeri, wallet podaci čitaju se s mreže
+        Mreža novčanika {{ wallet.network.name }}
       </p>
     </div>
   </footer>

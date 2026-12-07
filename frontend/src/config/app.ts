@@ -1,8 +1,7 @@
 // Svi podaci o brendu na jednom mjestu - kasnije mijenjamo samo ovdje
 export const appConfig = {
-  name: 'TBD',
-  community: 'Zajednica TBD',
-  tagline: 'Mali projekti velikih susjeda. Podupri ideju iz svog kvarta i prati kamo ide svaki ether.',
+  name: 'ProofNews',
+  community: 'Registar sažetaka',
   network: {
     name: 'Sepolia',
     chainId: 11155111,

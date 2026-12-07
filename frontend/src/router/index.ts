@@ -10,13 +10,31 @@ const router = createRouter({
       path: '/explore',
       name: 'explore',
       component: () => import('@/views/ExploreView.vue'),
-      meta: { title: 'Istraži' },
+      meta: { title: 'Provjeri zapis' },
+    },
+    {
+      path: '/novi', name: 'new-record', component: () => import('@/views/NewRecordView.vue'),
+      meta: { title: 'Novi zapis' },
+    },
+    {
+      path: '/zapisi', name: 'records', component: () => import('@/views/RecordsView.vue'),
+      meta: { title: 'Svi zapisi' },
+    },
+    {
+      path: '/dokaz/:id', name: 'proof', component: () => import('@/views/ProofView.vue'),
+      meta: { title: 'ProofNews dokaz' },
     },
     {
       path: '/profile',
       name: 'profile',
       component: () => import('@/views/ProfileView.vue'),
       meta: { title: 'Profil' },
+    },
+    {
+      path: '/postavke',
+      name: 'settings',
+      component: () => import('@/views/SettingsView.vue'),
+      meta: { title: 'Postavke' },
     },
     {
       path: '/:pathMatch(.*)*',

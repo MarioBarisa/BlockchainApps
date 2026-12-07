@@ -4,8 +4,10 @@ import type { IconName } from '@/icons'
 
 const items: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/', label: 'Početna', icon: 'house' },
-  { to: '/explore', label: 'Istraži', icon: 'compass' },
+  { to: '/explore', label: 'Provjeri', icon: 'shield-check' },
+  { to: '/zapisi', label: 'Zapisi', icon: 'compass' },
   { to: '/profile', label: 'Profil', icon: 'user' },
+  { to: '/postavke', label: 'Postavke', icon: 'gear' },
 ]
 </script>
 

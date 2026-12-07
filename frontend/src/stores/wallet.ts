@@ -1,10 +1,13 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { BrowserProvider, formatEther, getAddress, isAddress, parseEther, type Eip1193Provider } from 'ethers'
+import { BrowserProvider, formatEther, getAddress, Interface, isAddress, parseEther, type Eip1193Provider } from 'ethers'
+import deployment from '@/config/proofNews.json' with { type: 'json' }
 import { networks, type NetworkKey } from '@/config/networks'
+import type { Attestation } from '@/services/proofNews'
 import { getLocalToken, type TokenSnapshot } from '@/services/proofNewsToken'
 import { getWalletHistory, type HistoryCursor, type WalletTransaction } from '@/services/walletHistory'
 import { getLocalWalletHistory, type LocalHistorySnapshot } from '@/services/localWalletHistory'
+import { forgetReadProvider, readSepoliaAwards, readSepoliaToken, type AwardSnapshot, type SepoliaToken } from '@/blockchain'
 
 interface WalletProvider extends Eip1193Provider {
   on?: (event: string, listener: () => void) => void
@@ -21,13 +24,15 @@ function errorCode(error: unknown) {
   return rpcError?.data?.originalError?.code ?? rpcError?.code
 }
 
+const walletRequestFailed = 'Zahtjev nije uspio. Provjeri wallet i vezu pa pokušaj ponovno.'
+
 function errorMessage(error: unknown) {
   const code = errorCode(error)
   if (code === 4001 || code === 'ACTION_REJECTED') return 'Zahtjev je odbijen u walletu. Možeš pokušati ponovno.'
   if (code === 4100) return 'MetaMask nije odobrio pristup računu ili slanju. Klikni Ponovno odobri wallet, potvrdi račun i mrežu pa ponovi slanje.'
   if (code === -32002) return 'Zahtjev već čeka potvrdu. Otvori wallet.'
   if (code === 'INSUFFICIENT_FUNDS') return 'Nema dovoljno ETH-a za iznos i mrežnu naknadu.'
-  return 'Zahtjev nije uspio. Provjeri wallet i vezu pa pokušaj ponovno.'
+  return walletRequestFailed
 }
 
 export const useWalletStore = defineStore('wallet', () => {
@@ -47,6 +52,11 @@ export const useWalletStore = defineStore('wallet', () => {
   const transactions = ref<(WalletTransaction & { chainId: number })[]>([])
   const token = ref<TokenSnapshot | null>(null)
   const tokenError = ref('')
+  const sepoliaToken = ref<SepoliaToken | null>(null)
+  const sepoliaTokenError = ref('')
+  const sepoliaAwards = ref<AwardSnapshot | null>(null)
+  const sepoliaAwardsError = ref('')
+  const sepoliaLoading = ref(false)
   const historyTransactions = ref<WalletTransaction[]>([])
   const historyLoading = ref(false)
   const historyError = ref('')
@@ -62,6 +72,7 @@ export const useWalletStore = defineStore('wallet', () => {
   let revision = 0
   let refreshId = 0
   let localSnapshot: LocalHistorySnapshot | null = null
+  let sepoliaRead: AbortController | null = null
 
   const connected = computed(() => address.value !== null)
   const isSepolia = computed(() => chainId.value === '0xaa36a7')
@@ -93,6 +104,44 @@ export const useWalletStore = defineStore('wallet', () => {
     historyLoaded.value = false
     historyUpdatedAt.value = null
     historyError.value = ''
+  }
+
+  function resetSepoliaRead() {
+    sepoliaRead?.abort()
+    sepoliaRead = null
+    sepoliaLoading.value = false
+    sepoliaToken.value = null
+    sepoliaTokenError.value = ''
+    sepoliaAwardsError.value = ''
+  }
+
+  async function refreshSepolia() {
+    if (!provider || !address.value || networkKey.value !== 'sepolia' || !isSepolia.value || sepoliaRead) return
+    const request = new AbortController()
+    const { signal } = request
+    sepoliaRead = request
+    sepoliaLoading.value = true
+    sepoliaTokenError.value = ''
+    sepoliaAwardsError.value = ''
+    try {
+      await Promise.all([
+        readSepoliaToken(provider, address.value).then((data) => {
+          if (!signal.aborted) sepoliaToken.value = data
+        }, () => {
+          if (!signal.aborted) sepoliaTokenError.value = 'PNP saldo i uloga trenutačno nisu dostupni.'
+        }),
+        readSepoliaAwards(provider, sepoliaAwards.value, signal).then((data) => {
+          if (!signal.aborted) sepoliaAwards.value = data
+        }, () => {
+          if (!signal.aborted) sepoliaAwardsError.value = 'Povijest dodjela trenutačno nije dostupna. Pokušaj ponovo.'
+        }),
+      ])
+    } finally {
+      if (sepoliaRead === request) {
+        sepoliaLoading.value = false
+        sepoliaRead = null
+      }
+    }
   }
 
   async function loadHistory(older = false) {
@@ -164,10 +213,13 @@ export const useWalletStore = defineStore('wallet', () => {
         resetHistory()
         token.value = null
         tokenError.value = ''
+        resetSepoliaRead()
+        if (chainId.value !== currentChainId) forgetReadProvider()
       }
       address.value = nextAddress
       chainId.value = currentChainId
       if (!nextAddress || !isCorrectNetwork.value) return
+      void refreshSepolia()
       if ((!historyLoaded.value || networkKey.value === 'hardhat') && !historyLoading.value && !historyError.value) void loadHistory()
       const [rawBalance, receipts, tokenResult] = await Promise.all([
         currentProvider.request({ method: 'eth_getBalance', params: [nextAddress, 'latest'] }) as Promise<string>,
@@ -210,6 +262,8 @@ export const useWalletStore = defineStore('wallet', () => {
   function handleChange() {
     revision++
     resetHistory()
+    resetSepoliaRead()
+    forgetReadProvider()
     balanceWei.value = null
     token.value = null
     tokenError.value = ''
@@ -223,6 +277,9 @@ export const useWalletStore = defineStore('wallet', () => {
   function disconnect() {
     revision++
     resetHistory()
+    resetSepoliaRead()
+    sepoliaAwards.value = null
+    forgetReadProvider()
     refreshId++
     if (timer) clearInterval(timer)
     timer = undefined
@@ -250,7 +307,10 @@ export const useWalletStore = defineStore('wallet', () => {
       try {
         await currentProvider.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] })
       } catch (cause) {
-        if (![4200, -32601].includes(Number(errorCode(cause)))) throw cause
+        if (![4200, -32601].includes(Number(errorCode(cause)))) {
+          if (provider === currentProvider) error.value = errorMessage(cause)
+          return false
+        }
       }
       await currentProvider.request({ method: 'eth_requestAccounts' })
       if (provider !== currentProvider) return false
@@ -312,6 +372,7 @@ export const useWalletStore = defineStore('wallet', () => {
       refreshId++
       networkKey.value = key
       resetHistory()
+      resetSepoliaRead()
       balanceWei.value = null
       token.value = null
       tokenError.value = ''
@@ -339,7 +400,7 @@ export const useWalletStore = defineStore('wallet', () => {
       await injected.request({ method: 'eth_requestAccounts' })
       if (provider !== injected) return
       await refresh()
-      if (!isCorrectNetwork.value) {
+      if (networkKey.value === 'hardhat' && !isCorrectNetwork.value) {
         await requestNetworkChange(injected)
         await refresh()
       }
@@ -362,6 +423,48 @@ export const useWalletStore = defineStore('wallet', () => {
     }
   }
 
+  async function proofTransaction(proof: Attestation, submit: true): Promise<{ hash: string; nonce: number }>
+  async function proofTransaction(proof: Attestation, submit: false): Promise<string>
+  async function proofTransaction(proof: Attestation, submit: boolean) {
+    const currentProvider = provider
+    const from = address.value
+    const currentRevision = revision
+    if (!currentProvider || !from || !isSepolia.value || from.toLowerCase() !== proof.creator.toLowerCase()) {
+      throw new Error('Poveži račun koji je generirao zapis i prebaci wallet na Sepoliju.')
+    }
+    const browser = new BrowserProvider(currentProvider)
+    const registry = new Interface(['function registerProof(bytes32,bytes32,address,uint256,bytes)'])
+    const transaction = {
+      to: deployment.registry,
+      chainId: deployment.chainId,
+      value: 0n,
+      data: registry.encodeFunctionData('registerProof', [proof.generationId, proof.contentHash, proof.creator, proof.signerVersion, proof.signature]),
+    }
+    const sendOrEstimate = async () => {
+      const signer = await browser.getSigner(from)
+      if (!await hasCurrentWallet(currentProvider, from, deployment.chainId) || currentRevision !== revision || provider !== currentProvider) {
+        throw new Error('Račun ili mreža su promijenjeni. Provjeri wallet i pokušaj ponovno.')
+      }
+      if (submit) {
+        const sent = await signer.sendTransaction(transaction)
+        return { hash: sent.hash, nonce: sent.nonce }
+      }
+      const [gas, fees] = await Promise.all([signer.estimateGas(transaction), browser.getFeeData()])
+      const price = fees.maxFeePerGas ?? fees.gasPrice
+      if (price === null) throw new Error('Procjena gasa trenutačno nije dostupna.')
+      return formatEther(gas * price)
+    }
+    try {
+      return await sendOrEstimate()
+    } catch (cause) {
+      if (errorCode(cause) === 'CALL_EXCEPTION') throw new Error('Registar trenutačno ne prihvaća ovu potvrdu.', { cause })
+      if (cause instanceof Error && !('code' in cause)) throw cause
+      throw new Error(errorMessage(cause), { cause })
+    } finally {
+      browser.destroy()
+    }
+  }
+
   async function send(to: string, amount: string) {
     if (sending.value) return false
     error.value = ''
@@ -377,12 +480,14 @@ export const useWalletStore = defineStore('wallet', () => {
       error.value = 'Upiši valjanu Ethereum adresu primatelja (0x…).'
       return false
     }
-    let value: bigint
+    const input = amount.trim()
+    let value: bigint | null
     try {
-      if (!/^\d+(\.\d{1,18})?$/.test(amount.trim())) throw new Error()
-      value = parseEther(amount.trim())
-      if (value <= 0n) throw new Error()
+      value = /^\d+(\.\d{1,18})?$/.test(input) ? parseEther(input) : null
     } catch {
+      value = null
+    }
+    if (value === null || value <= 0n) {
       error.value = 'Upiši iznos veći od nule, s najviše 18 decimala i decimalnom točkom.'
       return false
     }
@@ -406,7 +511,10 @@ export const useWalletStore = defineStore('wallet', () => {
         browserProvider.getBalance(from),
       ])
       const gasPrice = fees.maxFeePerGas ?? fees.gasPrice
-      if (gasPrice === null) throw new Error('Naknada nije dostupna')
+      if (gasPrice === null) {
+        error.value = walletRequestFailed
+        return false
+      }
       if (value + gas * gasPrice > available) {
         error.value = 'Nema dovoljno ETH-a za iznos i mrežnu naknadu. Smanji iznos.'
         return false
@@ -433,7 +541,9 @@ export const useWalletStore = defineStore('wallet', () => {
   return {
     address, chainId, connecting, connected, shortAddress, balance, isSepolia, refreshing,
     networkKey, network, isCorrectNetwork, actualNetworkName, selectNetwork, token, tokenError,
+    sepoliaToken, sepoliaTokenError, sepoliaAwards, sepoliaAwardsError, sepoliaLoading, refreshSepolia,
     sending, error, authorizationRequired, reauthorize, refreshError, updatedAt, activity, connect, disconnect, switchNetwork, refresh, send,
+    proofTransaction,
     historyLoading, historyError, historyUpdatedAt, historyLoaded, hasMoreHistory, loadHistory,
   }
 })

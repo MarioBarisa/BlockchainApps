@@ -27,6 +27,7 @@ import arrowUpRight from '@iconify-icons/ph/arrow-up-right'
 import info from '@iconify-icons/ph/info'
 import qrCode from '@iconify-icons/ph/qr-code'
 import palette from '@iconify-icons/ph/palette'
+import gear from '@iconify-icons/ph/gear'
 
 // Ikone se uvoze pojedinacno da u bundle ne udje cijela kolekcija
 export const icons = {
@@ -59,6 +60,7 @@ export const icons = {
   info,
   'qr-code': qrCode,
   palette,
+  gear,
 }
 
 export type IconName = keyof typeof icons
